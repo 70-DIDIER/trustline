@@ -103,3 +103,51 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     });
   }
 });
+
+// --- Menu contextuel (clic droit) : analyser la page, la sélection, ou un lien ---
+const MENUS = [
+  { id: "tl-page", title: "🛡️ Analyser cette page avec TrustLine", contexts: ["page"] },
+  { id: "tl-selection", title: "🛡️ Analyser le texte sélectionné avec TrustLine", contexts: ["selection"] },
+  { id: "tl-link", title: "🛡️ Vérifier ce lien avec TrustLine", contexts: ["link"] },
+];
+
+function creerMenusContextuels() {
+  chrome.contextMenus.removeAll(() => {
+    for (const item of MENUS) chrome.contextMenus.create(item);
+  });
+}
+
+chrome.runtime.onInstalled.addListener(creerMenusContextuels);
+chrome.runtime.onStartup.addListener(creerMenusContextuels);
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!tab || !tab.id) return;
+
+  let payload = null;
+  let targetLabel = "";
+  if (info.menuItemId === "tl-page") {
+    payload = { type: "url", content: info.pageUrl || tab.url, context: "web" };
+    targetLabel = "Page : " + (info.pageUrl || tab.url || "");
+  } else if (info.menuItemId === "tl-selection") {
+    payload = { type: "message", content: info.selectionText || "", context: "web" };
+    targetLabel = "Texte sélectionné sur la page";
+  } else if (info.menuItemId === "tl-link") {
+    payload = { type: "url", content: info.linkUrl || "", context: "web" };
+    targetLabel = "Lien : " + (info.linkUrl || "");
+  }
+  if (!payload || !payload.content) return;
+
+  // On délègue à ui.js (chargé sur la page) : il analyse et affiche le panneau.
+  chrome.tabs.sendMessage(tab.id, { kind: "CONTEXT_ANALYSE", payload, targetLabel }, () => {
+    if (chrome.runtime.lastError) {
+      // Aucun content script sur cette page (page interne du navigateur, PDF, store…).
+      chrome.notifications.create({
+        type: "basic",
+        iconUrl: "public/icons/128.png",
+        title: "TrustLine",
+        message: "Analyse impossible sur cette page (page protégée du navigateur).",
+        priority: 1,
+      });
+    }
+  });
+});

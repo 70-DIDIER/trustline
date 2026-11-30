@@ -211,7 +211,40 @@
     return { close: () => { const h = document.getElementById(CHIP_ID); if (h) h.remove(); } };
   }
 
+  // Analyse déclenchée par le menu contextuel (clic droit) — affiche le panneau.
+  function typeCible(payload) {
+    if (payload.type === "url") return "lien";
+    if (payload.type === "phone") return "numero";
+    return "message";
+  }
+
+  async function showAnalysis(payload, targetLabel) {
+    // Indicateur pendant l'analyse (le distant peut prendre un instant).
+    const loading = indicator({ verdict: "unknown", text: "TrustLine — analyse en cours…", onClick: () => {} });
+    let result;
+    try {
+      result = await analyse(payload);
+    } finally {
+      loading.close();
+    }
+    panel(result, {
+      targetLabel,
+      onReport: async () => {
+        await report({ type_cible: typeCible(payload), cible: payload.content, categorie: "autre" });
+        indicator({ verdict: "low", text: "Merci — signalement envoyé", onClick: () => {} });
+      },
+    });
+  }
+
+  // Le service worker demande une analyse au clic droit.
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.kind === "CONTEXT_ANALYSE" && msg.payload && msg.payload.content) {
+      showAnalysis(msg.payload, msg.targetLabel || "");
+    }
+  });
+
   TL.ui = { panel, warningBeforeNav, indicator, TONE };
   TL.analyse = analyse;
   TL.report = report;
+  TL.showAnalysis = showAnalysis;
 })();

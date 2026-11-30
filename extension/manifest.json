@@ -10,7 +10,7 @@
     "48": "public/icons/48.png",
     "128": "public/icons/128.png"
   },
-  "permissions": ["storage", "notifications", "activeTab"],
+  "permissions": ["storage", "notifications", "activeTab", "contextMenus"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "src/background/service-worker.js",
